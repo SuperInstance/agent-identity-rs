@@ -15,27 +15,55 @@ pub struct AgentIdentity {
 
 impl AgentIdentity {
     pub fn new(agent_id: &str, public_key: Vec<u8>) -> Self {
-        Self { agent_id: agent_id.to_string(), public_key, created_at: 0, expires_at: None, roles: vec![], metadata: HashMap::new() }
+        Self {
+            agent_id: agent_id.to_string(),
+            public_key,
+            created_at: 0,
+            expires_at: None,
+            roles: vec![],
+            metadata: HashMap::new(),
+        }
     }
 
-    pub fn with_role(mut self, role: &str) -> Self { self.roles.push(role.to_string()); self }
-    pub fn with_expiry(mut self, ts: u64) -> Self { self.expires_at = Some(ts); self }
+    pub fn with_role(mut self, role: &str) -> Self {
+        self.roles.push(role.to_string());
+        self
+    }
+    pub fn with_expiry(mut self, ts: u64) -> Self {
+        self.expires_at = Some(ts);
+        self
+    }
 
     pub fn is_expired(&self, now: u64) -> bool {
-        self.expires_at.map_or(false, |exp| now > exp)
+        self.expires_at.is_some_and(|exp| now > exp)
     }
 
-    pub fn has_role(&self, role: &str) -> bool { self.roles.iter().any(|r| r == role) }
+    pub fn has_role(&self, role: &str) -> bool {
+        self.roles.iter().any(|r| r == role)
+    }
 
     /// Simple key fingerprint (hex of first 8 bytes).
     pub fn fingerprint(&self) -> String {
-        self.public_key.iter().take(8).map(|b| format!("{:02x}", b)).collect::<Vec<_>>().join(":")
+        self.public_key
+            .iter()
+            .take(8)
+            .map(|b| format!("{:02x}", b))
+            .collect::<Vec<_>>()
+            .join(":")
     }
 
     /// Verify this identity has required roles.
     pub fn verify_roles(&self, required: &[&str]) -> Result<(), Vec<String>> {
-        let missing: Vec<String> = required.iter().filter(|&&r| !self.has_role(r)).map(|&r| r.to_string()).collect();
-        if missing.is_empty() { Ok(()) } else { Err(missing) }
+        let missing: Vec<String> = required
+            .iter()
+            .filter(|&&r| !self.has_role(r))
+            .map(|&r| r.to_string())
+            .collect();
+        if missing.is_empty() {
+            Ok(())
+        } else {
+            Err(missing)
+        }
     }
 }
 
@@ -47,23 +75,34 @@ pub struct TrustStore {
 }
 
 impl Default for TrustStore {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TrustStore {
-    pub fn new() -> Self { Self { identities: HashMap::new(), revoked: vec![] } }
+    pub fn new() -> Self {
+        Self {
+            identities: HashMap::new(),
+            revoked: vec![],
+        }
+    }
 
     pub fn register(&mut self, identity: AgentIdentity) {
         self.identities.insert(identity.agent_id.clone(), identity);
     }
 
-    pub fn revoke(&mut self, agent_id: &str) { self.revoked.push(agent_id.to_string()); }
+    pub fn revoke(&mut self, agent_id: &str) {
+        self.revoked.push(agent_id.to_string());
+    }
 
     pub fn is_trusted(&self, agent_id: &str) -> bool {
         !self.revoked.contains(&agent_id.to_string()) && self.identities.contains_key(agent_id)
     }
 
-    pub fn get(&self, agent_id: &str) -> Option<&AgentIdentity> { self.identities.get(agent_id) }
+    pub fn get(&self, agent_id: &str) -> Option<&AgentIdentity> {
+        self.identities.get(agent_id)
+    }
 
     pub fn verify(&self, agent_id: &str, now: u64) -> VerificationResult {
         if self.revoked.contains(&agent_id.to_string()) {
@@ -76,8 +115,12 @@ impl TrustStore {
         }
     }
 
-    pub fn len(&self) -> usize { self.identities.len() }
-    pub fn is_empty(&self) -> bool { self.identities.is_empty() }
+    pub fn len(&self) -> usize {
+        self.identities.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.identities.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -99,7 +142,12 @@ pub struct AuthToken {
 
 impl AuthToken {
     pub fn new(agent_id: &str, challenge: Vec<u8>, response: Vec<u8>, timestamp: u64) -> Self {
-        Self { agent_id: agent_id.to_string(), challenge, response, timestamp }
+        Self {
+            agent_id: agent_id.to_string(),
+            challenge,
+            response,
+            timestamp,
+        }
     }
 
     /// Simple verification: check response matches expected.
@@ -114,8 +162,7 @@ mod tests {
 
     #[test]
     fn test_create_identity() {
-        let id = AgentIdentity::new("agent-1", vec![1, 2, 3, 4, 5, 6, 7, 8])
-            .with_role("admin");
+        let id = AgentIdentity::new("agent-1", vec![1, 2, 3, 4, 5, 6, 7, 8]).with_role("admin");
         assert_eq!(id.agent_id, "agent-1");
         assert!(id.has_role("admin"));
         assert!(!id.has_role("user"));
@@ -123,7 +170,10 @@ mod tests {
 
     #[test]
     fn test_fingerprint() {
-        let id = AgentIdentity::new("agent-1", vec![0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89]);
+        let id = AgentIdentity::new(
+            "agent-1",
+            vec![0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89],
+        );
         assert_eq!(id.fingerprint(), "ab:cd:ef:01:23:45:67:89");
     }
 
@@ -137,7 +187,8 @@ mod tests {
     #[test]
     fn test_verify_roles() {
         let id = AgentIdentity::new("agent-1", vec![1, 2, 3])
-            .with_role("read").with_role("write");
+            .with_role("read")
+            .with_role("write");
         assert!(id.verify_roles(&["read"]).is_ok());
         assert!(id.verify_roles(&["read", "write"]).is_ok());
         assert!(id.verify_roles(&["admin"]).is_err());

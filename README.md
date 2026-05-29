@@ -35,3 +35,5 @@ assert_eq!(store.verify("agent-1", 0), VerificationResult::Revoked);
 ## License
 
 MIT
+
+Part of the [SuperInstance OpenConstruct](https://github.com/SuperInstance/OpenConstruct) ecosystem.
